@@ -13,6 +13,10 @@ type BookingRequestProps = FormProps & { open: boolean; onOpenChange: (open: boo
 const airportNames = ['Heathrow (LHR)', 'Birmingham (BHX)', 'Gatwick (LGW)', 'Luton (LTN)', 'Stansted (STN)'];
 const pageServices: Record<string, string> = { '/local-taxi': 'Local taxi', '/airport-transfers': 'Airport transfer', '/executive-travel': 'Executive travel', '/group-minibus': 'Group & minibus', '/port-transfers': 'Port & cruise transfer', '/silverstone-transfers': 'Silverstone & F1 transfer', '/celebrations': 'Celebration', '/cotswolds-trips': 'Cotswolds trip', '/long-distance-travel': 'Long-distance travel', '/christmas': 'Christmas travel' };
 const journeyLabels: Record<JourneyType, string> = { Airport: 'Airport transfer', Local: 'Local taxi', Executive: 'Executive travel', 'Group & minibus': 'Group & minibus' };
+// Someone booking a taxi for "right now" picks the current time, then spends a minute or two
+// filling in the rest of the form. By the time they submit, their chosen time is in the past.
+// Accept a pickup time up to five minutes old so that journey still goes through.
+const PICKUP_GRACE_MS = 5 * 60 * 1000;
 export function EnquiryForm({ initialJourneyType = 'Local', vehicle, purpose, initiallyAccessible = false, airport, source, formVariant = 'inline' }: FormProps) {
   const path = usePathname() ?? '/';
   const formRef = useRef<HTMLFormElement>(null);
@@ -85,9 +89,9 @@ export function EnquiryForm({ initialJourneyType = 'Local', vehicle, purpose, in
     const selectedReturnDate = (form.elements.namedItem('returnDate') as HTMLInputElement | null)?.value ?? '';
     const selectedReturnTime = (form.elements.namedItem('returnTime') as HTMLInputElement | null)?.value ?? '';
     const pickupDate = new Date(`${selectedDate}T${selectedTime}`);
-    if (!Number.isFinite(pickupDate.getTime()) || pickupDate.getTime() <= Date.now()) {
+    if (!Number.isFinite(pickupDate.getTime()) || pickupDate.getTime() < Date.now() - PICKUP_GRACE_MS) {
       const input = event.currentTarget.querySelector<HTMLInputElement>('input[type="time"]');
-      input?.setCustomValidity('Choose a future pickup date and time.'); input?.reportValidity(); return;
+      input?.setCustomValidity('Choose a pickup time no more than five minutes ago.'); input?.reportValidity(); return;
     }
     const returnPickupDate = new Date(`${selectedReturnDate}T${selectedReturnTime}`);
     if (returnTrip && (!Number.isFinite(returnPickupDate.getTime()) || returnPickupDate.getTime() <= pickupDate.getTime())) {
